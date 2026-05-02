@@ -1,0 +1,67 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: scriptcast-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: scriptcast
+      POSTGRES_USER: scriptcast
+      POSTGRES_PASSWORD: scriptcast
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scriptcast -d scriptcast"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: scriptcast-redis
+    restart: unless-stopped
+    command: redis-server --save 60 1 --loglevel warning
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: scriptcast-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672"
+      - "15672:15672"   # Management UI → http://localhost:15672
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_port_connectivity"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  # Catches all outbound emails in local dev → http://localhost:8025
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: scriptcast-mailhog
+    restart: unless-stopped
+    ports:
+      - "1025:1025"   # SMTP (configure MAIL_HOST=localhost, MAIL_PORT=1025)
+      - "8025:8025"   # Web inbox UI
+
+volumes:
+  postgres_data:
+  redis_data:
+  rabbitmq_data:
